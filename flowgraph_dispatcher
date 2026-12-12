@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Run satnogs-flowgraphs' flowgraph_dispatcher on a sub-band of a VRT stream.
+
+satnogs-client tunes by asking the SDR for --rx-freq minus --lo-offset and
+then shifting digitally by --lo-offset. A VRT stream (Soapy driver
+vrt_device) cannot be retuned: its centre frequency belongs to whoever runs
+the VRT source. So for vrt_device we set --lo-offset to the distance between
+the satellite and the stream centre, and --samp-rate-rx to the stream's rate,
+and the digital shift alone lands on the satellite.
+
+Any other Soapy device is passed through untouched.
+"""
+
+import os
+import sys
+
+import SoapySDR
+
+REAL_DISPATCHER = '/usr/bin/flowgraph_dispatcher'
+
+
+def log(message):
+    print(f'flowgraph_dispatcher (vrt): {message}', file=sys.stderr, flush=True)
+
+
+def get_arg(args, name):
+    prefix = f'--{name}='
+    for arg in args:
+        if arg.startswith(prefix):
+            return arg[len(prefix):]
+    return None
+
+
+def set_arg(args, name, value):
+    prefix = f'--{name}='
+    return [arg for arg in args if not arg.startswith(prefix)] + [prefix + value]
+
+
+def run_dispatcher(args):
+    # exec, so the SIGINT satnogs-client sends to end an observation reaches
+    # the dispatcher directly
+    os.execv(REAL_DISPATCHER, [REAL_DISPATCHER] + args)
+
+
+def main():
+    args = sys.argv[1:]
+
+    device = get_arg(args, 'soapy-rx-device')
+    if device is None or dict(SoapySDR.KwargsFromString(device)).get('driver') != 'vrt_device':
+        run_dispatcher(args)
+
+    rx_freq = get_arg(args, 'rx-freq')
+    if rx_freq is None:
+        log('no --rx-freq given, cannot compute the LO offset')
+        sys.exit(1)
+    rx_freq = float(rx_freq)
+
+    streams = SoapySDR.Device.enumerate(device)
+    if not streams:
+        log(f'no VRT stream found for "{device}"; is the VRT source (and forwarder) running?')
+        sys.exit(1)
+    stream = dict(streams[0])
+    centre = float(stream['freq'])
+    rate = float(stream['rate'])
+
+    lo_offset = rx_freq - centre
+    if abs(lo_offset) >= rate / 2:
+        log(f'{rx_freq / 1e6:.6f} MHz is outside the VRT stream '
+            f'({centre / 1e6:.6f} MHz +/- {rate / 2e6:.3f} MHz)')
+        sys.exit(1)
+
+    log(f'{stream.get("label", device)}: observing {rx_freq / 1e6:.6f} MHz '
+        f'with LO offset {lo_offset:+.0f} Hz')
+    args = set_arg(args, 'lo-offset', repr(lo_offset))
+    args = set_arg(args, 'samp-rate-rx', repr(rate))
+    run_dispatcher(args)
+
+
+if __name__ == '__main__':
+    main()
