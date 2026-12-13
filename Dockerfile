@@ -6,8 +6,8 @@ RUN apt-get update \
 	&& apt-get install -qy --no-install-recommends build-essential cmake libsoapysdr-dev libzmq3-dev \
 	&& rm -r /var/lib/apt/lists/*
 
-ARG VRT_IQ_TOOLS_REPO=https://github.com/tftelkamp/vrt-iq-tools.git
-ARG VRT_IQ_TOOLS_REF=5ccabac941c6d1d7e1f44e724f1c03b2f27446e0
+ARG VRT_IQ_TOOLS_REPO=https://github.com/jazzpi/vrt-iq-tools.git
+ARG VRT_IQ_TOOLS_REF=46decf12c76443d24d1589b6202a6c9a05eb4d5a
 
 # A full clone, not a tarball: the CMake configure step fetches the libvrt
 # submodule itself and refuses to run outside a git checkout.
