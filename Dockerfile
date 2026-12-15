@@ -7,7 +7,7 @@ RUN apt-get update \
 	&& rm -r /var/lib/apt/lists/*
 
 ARG VRT_IQ_TOOLS_REPO=https://github.com/jazzpi/vrt-iq-tools.git
-ARG VRT_IQ_TOOLS_REF=46decf12c76443d24d1589b6202a6c9a05eb4d5a
+ARG VRT_IQ_TOOLS_REF=4c6aa7dea7522edac00c3b225dbe08587bc6e1c7
 
 # A full clone, not a tarball: the CMake configure step fetches the libvrt
 # submodule itself and refuses to run outside a git checkout.
